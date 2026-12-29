@@ -1,0 +1,15 @@
+diff --git a/cmake/superbuild/Media.cmake b/cmake/superbuild/Media.cmake
+index 597ddaf54..74ace945f 100644
+--- a/cmake/superbuild/Media.cmake
++++ b/cmake/superbuild/Media.cmake
+@@ -56,9 +56,7 @@ if(CMAKE_CROSSCOMPILING OR WIN32)
+   elseif(ANDROID)
+     set(media_os android)
+   endif()
+-  list(APPEND ffmpeg_tool_args --enable-cross-compile
+-    --target-os=${media_os} --arch=${media_arch})
+-  list(APPEND media_tool_args --target-os=${media_os}
++  list(APPEND media_tool_args
+     --cpu=${media_arch})
+ endif()
+ 

@@ -1,0 +1,120 @@
+name: Build Aria2-next with msys2
+
+on:
+  push:
+    paths-ignore:
+      - '.github/**'
+      - README.md
+    branches:
+      - master
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      # fail-fast: true
+      # max-parallel: 2
+      matrix:
+        sys: [ucrt64, clang64]
+        # sys: [ucrt64]
+        include:
+        - sys: ucrt64
+          env: ucrt-x86_64
+        - sys: clang64
+          env: clang-x86_64
+    steps:
+      - name: Install toolchain and libraries
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          update: true
+          install: >-
+            git
+            make
+            upx
+            patch
+            perl
+            p7zip
+            mingw-w64-${{ matrix.env }}-toolchain
+            mingw-w64-${{ matrix.env }}-pkgconf
+            mingw-w64-${{ matrix.env }}-autotools
+            mingw-w64-${{ matrix.env }}-cmake
+            mingw-w64-${{ matrix.env }}-ninja
+      - run: git config --global core.autocrlf false
+        shell: bash
+      - name: Checkout aria2-next
+        uses: actions/checkout@v6
+        with:
+          repository: AnInsomniacy/aria2-next
+          fetch-depth: 0
+          path: ./aria2-next
+      - name: Checkout build
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          path: ./build
+      - name: Patch
+        working-directory: ./aria2-next
+        run: |
+          patch -p1 < ../build/patchs/0001-static-link.patch
+          patch -p1 < ../build/patchs/0002-fix-ffmpeg-for-msys2.patch
+      - name: Configure
+        working-directory: ./aria2-next
+        run: |
+          mkdir -p build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=Release -DARIA2_RELEASE_LTO=ON -G Ninja ../
+      - name: Build
+        working-directory: ./aria2-next/build
+        run: |
+          cmake --build ./
+      - name: Deploy - strip
+        working-directory: ./aria2-next/build
+        run: |
+          strip aria2-next.exe
+      - name: Deploy - create file name
+        working-directory: ./aria2-next/build
+        run: |
+          # VERSION=`grep AC_INIT configure.ac | sed '/AC_INIT/ s/AC_INIT(\[aria2\],\[\([^]]\+\)\],.*/\1/'`
+          # echo "filename=aria2-$VERSION-${{ matrix.env }}-${{ matrix.tls }}" >> $GITHUB_ENV
+          VERSION=`./aria2-next.exe --version | grep "aria2-next version" | awk '{print $3}'`
+          echo "filename=aria2-next-${{ matrix.env }}" >> $GITHUB_ENV
+      - name: Deploy - copy file
+        run: |
+          mkdir ${{ env.filename }}
+          cp ./aria2-next/build/aria2-next.exe ${{ env.filename }}
+      - name: Deploy - 7z archive
+        run: |
+          7z a -mx=9 ${{ env.filename }}.7z ./${{ env.filename }}/*
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: ${{ env.filename }}.7z
+          path: ${{ env.filename }}.7z
+  # aria2-source:
+  #   needs: build
+  #   runs-on: windows-2022
+  #   steps:
+  #     - run: git config --global core.autocrlf false
+  #       shell: bash
+  #     - name: Checkout aria2
+  #       uses: actions/checkout@v6
+  #       with:
+  #         repository: aria2/aria2
+  #         fetch-depth: 0
+  #         path: ./aria2
+  #     - name: Export
+  #       working-directory: ./aria2
+  #       run: |
+  #         git archive --format=tar.gz HEAD > ../aria2-src.tar.gz
+  #     - name: Upload
+  #       uses: actions/upload-artifact@v7
+  #       with:
+  #         name: aria2-src.tar.gz
+  #         path: aria2-src.tar.gz

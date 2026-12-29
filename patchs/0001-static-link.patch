@@ -1,0 +1,14 @@
+diff --git a/cmake/modules/Targets.cmake b/cmake/modules/Targets.cmake
+index 4e7f42755..b63a4ce86 100644
+--- a/cmake/modules/Targets.cmake
++++ b/cmake/modules/Targets.cmake
+@@ -81,4 +81,9 @@ if(ARIA2_RELEASE_LTO)
+   endif()
+ endif()
+ 
++
++if (MINGW)
++  target_link_options(aria2-next PRIVATE -static)
++endif()
++
+ install(TARGETS aria2-next RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
